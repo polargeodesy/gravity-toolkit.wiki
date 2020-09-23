@@ -32,6 +32,51 @@ PO.DAAC uses passwords generated using the Web Distributed Authoring and Version
 
 ![PO.DAAC WebDAV](./images/podaac_webdav_login.png)  
 
+### HTTPS Opener Settings for NASA Distributed Active Archive Centers (DAACs)  
+
+- Alaska Satellite Facility Distributed Active Archive Center (ASF DAAC)
+```python
+gravity_toolkit.utilities.build_opener(username, password, context=ssl.SSLContext(),
+    password_manager=True, get_ca_certs=False, redirect=False,
+    authorization_header=True, urs='https://urs.earthdata.nasa.gov')
+```
+- Crustal Dynamics Data Information System (CDDIS)
+```python
+gravity_toolkit.utilities.build_opener(username, password, context=ssl.SSLContext(ssl.PROTOCOL_TLS),
+    password_manager=True, get_ca_certs=True, redirect=True,
+    authorization_header=False, urs='https://urs.earthdata.nasa.gov')
+```
+- Goddard Earth Sciences Data and Information Services Center (GES DISC)
+```python
+gravity_toolkit.utilities.build_opener(username, password, context=ssl.SSLContext(),
+    password_manager=True,  get_ca_certs=False, redirect=False,
+    authorization_header=False, urs='https://urs.earthdata.nasa.gov')
+```
+- Land Processes DAAC (LP DAAC)
+```python
+gravity_toolkit.utilities.build_opener(username, password, context=ssl.SSLContext(),
+    password_manager=True, get_ca_certs=False, redirect=True,
+    authorization_header=False, urs='https://urs.earthdata.nasa.gov')
+```
+- National Snow and Ice Data Center (NSIDC)  
+```python
+gravity_toolkit.utilities.build_opener(username, password, context=ssl.SSLContext(),
+    password_manager=True, get_ca_certs=False, redirect=False,
+    authorization_header=True, urs='https://urs.earthdata.nasa.gov')
+```
+- Ocean Biology DAAC (OB.DAAC)
+```python
+gravity_toolkit.utilities.build_opener(username, password, context=ssl.SSLContext(),
+    password_manager=True, get_ca_certs=False, redirect=False,
+    authorization_header=True, urs='https://urs.earthdata.nasa.gov')
+```
+- Physical Oceanography DAAC (PO.DAAC)  
+```python
+gravity_toolkit.utilities.build_opener(username, webdav, context=ssl.SSLContext(),
+    password_manager=False, get_ca_certs=False, redirect=False,
+    authorization_header=True, urs=None)
+```
+
 ### Some Applications for Research:  
 -  `NSIDC_DATAPOOL_OPS`  
 -  `nsidc-daacdata`    
@@ -53,12 +98,7 @@ import shutil
 import base64
 import getpass
 import posixpath
-if sys.version_info[0] == 2:
-	from cookielib import CookieJar
-	import urllib2
-else:
-	from http.cookiejar import CookieJar
-	import urllib.request as urllib2
+import gravity_toolkit.utilities
 
 #-- NASA Earthdata credentials used to authenticate access to data
 #-- Register with NASA Earthdata Login system: https://urs.earthdata.nasa.gov
@@ -68,46 +108,18 @@ USER = getpass.getuser()
 #-- enter your PO.DAAC WebDAV login password and not your Earthdata password
 PASSWORD = getpass.getpass()
 
-#-- https://docs.python.org/3/howto/urllib2.html#id5
-#-- create a password manager
-password_mgr = urllib2.HTTPPasswordMgrWithDefaultRealm()
-#-- Add the username and password for NASA Earthdata Login system
-password_mgr.add_password(None,'https://urs.earthdata.nasa.gov',USER,PASSWORD)
-#-- Encode username/password into request headers
-base64_string = base64.b64encode('{0}:{1}'.format(USER,PASS))
-#-- Create cookie jar for storing cookies. This is used to store and return
-#-- the session cookie given to use by the data server (otherwise will just
-#-- keep sending us back to Earthdata Login to authenticate).
-cookie_jar = CookieJar()
-#-- create "opener" (OpenerDirector instance)
-opener = urllib2.build_opener(urllib2.HTTPBasicAuthHandler(password_mgr),
-	urllib2.HTTPSHandler(context=ssl.SSLContext()),
-	urllib2.HTTPCookieProcessor(cookie_jar))
-#-- add Authorization header to opener
-authorization_header = "Basic {0}".format(base64_string.decode())
-opener.addheaders = [("Authorization", authorization_header)]
-#-- Now all calls to urllib2.urlopen use our opener.
-urllib2.install_opener(opener)
-#-- All calls to urllib2.urlopen will now use handler
-#-- Make sure not to include the protocol in with the URL, or
-#-- HTTPPasswordMgrWithDefaultRealm will be confused.
-
+#-- build opener for PO.DAAC Drive
+gravity_toolkit.utilities.build_opener(USER, PASSWORD, context=ssl.SSLContext(),
+    password_manager=False, get_ca_certs=False, redirect=False,
+    authorization_header=True, urs=None)
 
 #-- PO.DAAC Drive https server
 HOST = 'https://podaac-tools.jpl.nasa.gov/drive/files'
 #-- remote and local versions of example file
-remote_file = posixpath.join(HOST,'allData','grace','docs','TN-07_C20_SLR.txt')
+remote_file = [HOST,'allData','grace','docs','TN-07_C20_SLR.txt']
+gravity_toolkit.utilities.from_podaac(remote_file,username=USER,password=PASSWORD,
+    build=False,timeout=None,local=remote_file[-1],hash='',chunk=16384,
+    verbose=True,mode=0o775)
 local_file = 'TN-07_C20_SLR.txt'
 
-#-- Create and submit request adding authorization header.
-#-- There are a wide range of exceptions that can be thrown here
-#-- including HTTPError and URLError.
-request = urllib2.Request(remote_file)
-response = urllib2.urlopen(request)
-
-#-- copy contents to local file using chunked transfer encoding
-#-- transfer should work properly for both ascii and binary data formats
-CHUNK = 16 * 1024
-with open(local_file, 'wb') as f:
-	shutil.copyfileobj(response, f, CHUNK)
 ```
