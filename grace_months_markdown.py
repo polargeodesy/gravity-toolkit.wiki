@@ -1,37 +1,38 @@
 #!/usr/bin/env python
 u"""
 grace_months_markdown.py
-Written by Tyler Sutterley (06/2020)
+Written by Tyler Sutterley (01/2021)
 
 Creates a html markdown file with the start and end days for each dataset
 Shows the range of each month for (CSR/GFZ/JPL) (RL04/RL05/RL06)
 Shows which months are missing for each dataset as **missing**
 
-Similar to ftp://podaac.jpl.nasa.gov/allData/tellus/L3/Doc/GraceMonths.html
-    ftp://podaac.jpl.nasa.gov/allData/tellus/L3/Doc/gracemonths_20160112.html
-
 INPUTS:
-    Date files from read_grace.py or grace_date.py (e.g. CSR_RL05_dates.txt)
+    base_dir: Working data directory for GRACE/GRACE-FO data
+
+OPTIONS:
+    DREL: GRACE/GRACE-FO data release (RL04, RL05, RL06)
 
 OUTPUTS:
-    GRACE_months.txt
-    Column 1: Month Number e.g. 004
-    Column 2: Month Name e.g. Apr
-    Column 3: CSR RL04 Dates
-    Column 4: GFZ RL04 Dates
-    Column 5: JPL RL04 Dates
-    Column 6: CSR RL05 Dates
-    Column 7: GFZ RL05 Dates
-    Column 8: JPL RL05 Dates
+    GRACE-Months.md
+    Column 1: GRACE Month
+    Column 2: Calendar Month and Year
+    Column 3: CSR RL06 Dates
+    Column 4: GFZ RL06 Dates
+    Column 5: GSFC v02.4 Mascon Dates
+    Column 6: JPL RL06 Dates
 
 COMMAND LINE OPTIONS:
     --help: list the command line options
-    -R X, --release=X: GRACE data releases to run (RL04,RL05,RL06)
+    -D X, --directory X: Working data directory
+    -R X, --release X: GRACE data releases to run (RL06,v02.4)
 
 PYTHON DEPENDENCIES:
     numpy: Scientific Computing Tools For Python (https://numpy.org)
 
 UPDATE HISTORY:
+    Updated 01/2021: use argparse to set parameters
+        add column for GSFC v02.4 GRACE mascons
     Updated 06/2020: use full calendar years to not require local dependencies
     Updated 03/2020: local import of required dependencies
     Updated 05/2018: added options for release 6
@@ -55,14 +56,13 @@ from __future__ import print_function
 
 import sys
 import os
-import time
-import getopt
 import inspect
+import argparse
 import numpy as np
 import calendar,time
 
 #-- PURPOSE: create markdown file of GRACE/GRACE-FO "nominal" months
-def grace_months(base_dir, DREL=['RL06']):
+def grace_months(base_dir, DREL=['RL06','v02.4']):
 
     #-- Opening output GRACE months markdown file
     filename = inspect.getframeinfo(inspect.currentframe()).filename
@@ -71,7 +71,7 @@ def grace_months(base_dir, DREL=['RL06']):
 
     #-- Initial parameters
     #-- processing centers
-    PROC = ['CSR', 'GFZ', 'JPL']
+    PROC = ['CSR', 'GFZ', 'GSFC','JPL']
     #-- read from GSM datasets
     DSET = 'GSM'
     #-- maximum month of the datasets
@@ -175,31 +175,30 @@ def grace_months(base_dir, DREL=['RL06']):
     #-- close months file
     f.close()
 
-#-- PURPOSE: help module to describe the optional input parameters
-def usage():
-    print('\nHelp: {0}'.format(os.path.basename(sys.argv[0])))
-    print(' -D X, --directory=X\tGRACE data directory')
-    print(' -R X, --release=X\tGRACE data releases to run (RL04,RL05)\n')
-
-#-- PURPOSE: functional call to grace_months() if running as program
+#-- PURPOSE: program that calls grace_months() with set parameters
 def main():
-    #-- Read the system arguments listed after the program
-    long_options = ['help','directory=','release=']
-    optlist,arglist = getopt.getopt(sys.argv[1:],'hD:R:',long_options)
-
     #-- command line parameters
-    base_dir = os.getcwd()
-    DREL = ['RL06']
-    for opt, arg in optlist:
-        if opt in ('-h','--help'):
-            usage()
-            sys.exit()
-        elif opt in ("-D","--directory"):
-            base_dir = os.path.expanduser(arg)
-        elif opt in ("-R","--release"):
-            DREL = arg.upper().split(',')
+    #-- Read the system arguments listed after the program
+    parser = argparse.ArgumentParser(
+        description="""Creates a html markdown file with the start
+            and end days for each dataset
+            """
+    )
+    #-- command line parameters
+    #-- working data directory
+    parser.add_argument('--directory','-D',
+        type=lambda p: os.path.abspath(os.path.expanduser(p)),
+        default=os.getcwd(),
+        help='Working data directory')
+    #-- GRACE/GRACE-FO data release
+    parser.add_argument('--release','-r',
+        metavar='DREL', type=str, nargs='+',
+        default=['RL06','v02.4'],
+        help='GRACE/GRACE-FO Data Release')
+    args = parser.parse_args()
+
     #-- run grace months program
-    grace_months(base_dir, DREL=DREL)
+    grace_months(args.directory, DREL=args.release)
 
 #-- run main program
 if __name__ == '__main__':
